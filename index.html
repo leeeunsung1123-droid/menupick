@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오늘 뭐 먹지</title>
+  <style>
+    :root {
+      --card-width: 3cm;
+      --card-height: 2cm;
+      --card-border: 2px solid #fff;
+      --bg: #0f0f0f;
+      --text-size: 15pt;
+      --accent: #f5f5f5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--accent);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 18px;
+      font-weight: 600;
+      color: #e7e7e7;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .help-btn {
+      width: 1.5cm;
+      height: 1.5cm;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: radial-gradient(circle at 30% 30%, #ffffff 0%, #c0c0c0 40%, #7b7b7b 100%);
+      color: #0f0f0f;
+      font-size: 28px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+      transition: transform 120ms ease, box-shadow 150ms ease;
+      user-select: none;
+    }
+
+    .help-btn:active {
+      transform: translateY(1px) scale(0.98);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    .board {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .card {
+      position: relative;
+      width: var(--card-width);
+      height: var(--card-height);
+      border: var(--card-border);
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 80ms ease, box-shadow 120ms ease;
+    }
+
+    .card:active {
+      transform: translateY(1px) scale(0.995);
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.08);
+    }
+
+    .card.editing {
+      outline: 2px dashed rgba(255,255,255,0.4);
+      outline-offset: 4px;
+    }
+
+    .card-text {
+      width: 100%;
+      height: 100%;
+      color: #fff;
+      font-size: var(--text-size);
+      line-height: 1.2;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      outline: none;
+      caret-color: #fff;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .floating-btn {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 1.5cm;
+      height: 1.5cm;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: radial-gradient(circle at 30% 30%, #ffffff 0%, #c0c0c0 40%, #7b7b7b 100%);
+      color: #0f0f0f;
+      font-size: 28px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+      transition: transform 120ms ease, box-shadow 150ms ease;
+      user-select: none;
+    }
+
+    .floating-btn:active {
+      transform: translateY(1px) scale(0.98);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    .hint {
+      margin-top: 14px;
+      color: #b7b7b7;
+      font-size: 13px;
+    }
+
+    .card.selected {
+      box-shadow: 0 0 0 6px rgba(0, 199, 102, 0.6);
+    }
+
+    .roulette-panel {
+      position: fixed;
+      bottom: calc(24px + 1.5cm + 12px);
+      left: 24px;
+      right: 24px;
+      background: rgba(20, 20, 20, 0.9);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 12px;
+      display: none;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 20;
+      backdrop-filter: blur(6px);
+    }
+
+    .roulette-panel.show {
+      display: flex;
+      flex-direction: row;
+    }
+
+    .roulette-panel.direct-mode {
+      display: flex;
+      flex-direction: row;
+    }
+
+    .roulette-panel.direct-mode .roulette-option {
+      display: none;
+    }
+
+    .roulette-option {
+      flex: 1 1 auto;
+      padding: 10px 12px;
+      background: #1f1f1f;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 8px;
+      color: #f8f8f8;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 90ms ease, border-color 120ms ease, opacity 120ms ease;
+      min-width: 0;
+    }
+
+    .roulette-option[data-mode="all"] {
+      background: #d60000;
+    }
+
+    .roulette-option[data-mode="orangeUp"] {
+      background: #ff7f11;
+    }
+
+    .roulette-option[data-mode="yellowUp"] {
+      background: #ffd400;
+      color: #000;
+    }
+
+    .roulette-option[data-mode="greenUp"] {
+      background: #00a74f;
+    }
+
+    .roulette-option[data-mode="blueOnly"] {
+      background: #2d7cff;
+    }
+
+    .roulette-option[data-mode="direct"] {
+      background: #1f1f1f;
+    }
+
+    .roulette-option:hover {
+      transform: translateY(-1px);
+      opacity: 0.9;
+    }
+
+    .result-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      color: #fff;
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    .result-text {
+      font-size: clamp(28px, 6vw, 52px);
+      font-weight: 700;
+      margin: 0;
+      text-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    .spin {
+      animation: spin 1s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .direct-actions {
+      display: none;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+      flex-basis: 100%;
+    }
+
+    .direct-actions.show {
+      display: flex;
+    }
+
+    .direct-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .direct-confirm {
+      background: #00a74f;
+      color: #fff;
+    }
+
+    .direct-cancel {
+      background: #7a7a7a;
+      color: #fff;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      background: #1a1a1a;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 16px;
+      padding: 0;
+      max-width: 600px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      color: #f8f8f8;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      background: #1a1a1a;
+      padding: 24px 24px 16px 24px;
+      z-index: 1;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-close {
+      background: #3a3a3a;
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 20px;
+      display: grid;
+      place-items: center;
+      transition: background 120ms ease;
+    }
+
+    .modal-close:hover {
+      background: #4a4a4a;
+    }
+
+    .modal-content {
+      line-height: 1.6;
+      font-size: 14px;
+      padding: 0 24px 24px 24px;
+    }
+
+    .modal-content h3 {
+      margin: 16px 0 8px;
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .modal-content ul {
+      margin: 8px 0;
+      padding-left: 20px;
+    }
+
+    .modal-content li {
+      margin: 4px 0;
+    }
+
+    .result-close-btn {
+      position: fixed;
+      left: 50%;
+      top: 75%;
+      transform: translateX(-50%);
+      background: #7a7a7a;
+      color: #fff;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 19;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: background 120ms ease, transform 120ms ease;
+    }
+
+    .result-close-btn:hover {
+      background: #8a8a8a;
+    }
+
+    .result-close-btn:active {
+      transform: translateX(-50%) translateY(1px);
+    }
+
+    .result-close-btn.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <h1>오늘 뭐 먹지</h1>
+    <button class="help-btn" id="helpBtn" aria-label="도움말">?</button>
+  </div>
+  <div class="board" id="board"></div>
+  <button class="floating-btn" id="wheelBtn" aria-label="돌림판">⟳</button>
+  <div class="hint">클릭해 편집 · 숫자 0-5로 색 변경 · Delete 삭제 · Tab/Space 다음 칸 · 화살표 이동 · Enter 2번 돌림판</div>
+
+  <div class="roulette-panel" id="roulettePanel">
+    <button class="roulette-option" data-mode="all">모든 후보 포함</button>
+    <button class="roulette-option" data-mode="orangeUp">주황색 이상 포함</button>
+    <button class="roulette-option" data-mode="yellowUp">노란색 이상 포함</button>
+    <button class="roulette-option" data-mode="greenUp">초록색 이상 포함</button>
+    <button class="roulette-option" data-mode="blueOnly">파란색 후보만 포함</button>
+    <button class="roulette-option" data-mode="direct">직접 선택</button>
+    <div class="direct-actions" id="directActions">
+      <button class="direct-btn direct-confirm" id="directConfirm">✔</button>
+      <button class="direct-btn direct-cancel" id="directCancel">✕</button>
+    </div>
+  </div>
+
+  <div class="result-banner">
+    <div class="result-text" id="resultText"></div>
+  </div>
+  <button class="result-close-btn" id="resultCloseBtn">닫기</button>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">사용 안내</h2>
+        <button class="modal-close" id="modalClose">×</button>
+      </div>
+      <div class="modal-content">
+        <p>'오늘 뭐 먹지'는 식사 메뉴 선정에 어려움을 겪으시는 분들을 위한 편리한 돌림판 시스템입니다. 네모 칸에 메뉴 이름을 적어 브레인스토밍이 가능하며, 적은 메뉴 중 하나를 랜덤으로 고를 수 있습니다. 각 메뉴에 대한 선호도를 설정한 후 일정 선호도 이상의 메뉴 중에서만 고르는 것도 가능합니다. 구체적인 이용 방법은 아래를 참고 바랍니다. 즐거운 이용 되세요!</p>
+
+        <h3>기본 사용법</h3>
+        <ul>
+          <li><strong>칸 편집:</strong> 칸을 클릭하면 바로 글자를 입력할 수 있습니다.</li>
+          <li><strong>칸 이동:</strong> 화살표 키(↑↓←→)로 인접한 칸으로 이동할 수 있습니다.</li>
+          <li><strong>다음 칸으로:</strong> Tab 키나 Space 키를 누르면 다음 칸으로 이동합니다. 같은 줄에서는 오른쪽으로, 줄 끝에서는 다음 줄 첫 칸으로 이동합니다.</li>
+          <li><strong>새 칸 추가:</strong> 마지막 칸에서 Tab이나 Space를 누르면 자동으로 새 칸이 생성됩니다.</li>
+          <li><strong>칸 삭제:</strong> Delete 키를 누르면 현재 칸이 삭제됩니다.</li>
+        </ul>
+
+        <h3>선호도 변경</h3>
+        <ul>
+          <li>칸에 글자를 입력하는 중(커서가 깜빡일 때) 숫자 키를 누르면 색상이 변경됩니다.</li>
+          <li><strong>0:</strong> 검은색 (선호도 미설정)</li>
+          <li><strong>1:</strong> 빨간색 (선호도 매우 낮음)</li>
+          <li><strong>2:</strong> 주황색 (선호도 낮음)</li>
+          <li><strong>3:</strong> 노란색 (선호도 보통)</li>
+          <li><strong>4:</strong> 초록색 (선호도 높음)</li>
+          <li><strong>5:</strong> 파란색 (선호도 매우 높음)</li>
+        </ul>
+
+        <h3>돌림판 기능</h3>
+        <ul>
+          <li>화면 오른쪽 아래의 돌림판 버튼(⟳)을 클릭하면 옵션 메뉴가 나타납니다.</li>
+          <li><strong>모든 후보 포함:</strong> 글자가 적혀 있는 모든 칸(검은색 포함) 중에서 랜덤 선택</li>
+          <li><strong>주황색 이상 포함:</strong> 주황색, 노란색, 초록색, 파란색 칸 중에서 선택</li>
+          <li><strong>노란색 이상 포함:</strong> 노란색, 초록색, 파란색 칸 중에서 선택</li>
+          <li><strong>초록색 이상 포함:</strong> 초록색, 파란색 칸 중에서 선택</li>
+          <li><strong>파란색 후보만 포함:</strong> 파란색 칸만 선택</li>
+          <li><strong>직접 선택:</strong> 원하는 칸을 클릭해서 선택한 후 체크 버튼(✔)을 눌러 랜덤 선택</li>
+          <li><strong>빠른 돌림판:</strong> Enter 키를 두 번 연속 누르면 '모든 후보 포함' 옵션으로 돌림판이 실행됩니다.</li>
+        </ul>
+
+        <h3>기타</h3>
+        <ul>
+          <li>오른쪽 위의 물음표(?) 버튼을 클릭하면 이 안내창을 다시 볼 수 있습니다.</li>
+        </ul>
+
+        <h3>문의</h3>
+        <ul>
+          <li>원하시는 기능이나 수정사항, 에러 등이 있으면 leeeunsung1123@gmail.com로 문의 바랍니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const colorKeys = {
+      '0': '#000',
+      '1': '#d60000',
+      '2': '#ff7f11',
+      '3': '#ffd400',
+      '4': '#00a74f',
+      '5': '#2d7cff',
+    };
+    const colorOrder = ['#000', '#d60000', '#ff7f11', '#ffd400', '#00a74f', '#2d7cff'];
+    const defaultColor = '#000';
+    const board = document.getElementById('board');
+    const wheelBtn = document.getElementById('wheelBtn');
+    const roulettePanel = document.getElementById('roulettePanel');
+    const resultText = document.getElementById('resultText');
+    const directActions = document.getElementById('directActions');
+    const directConfirm = document.getElementById('directConfirm');
+    const directCancel = document.getElementById('directCancel');
+    const helpBtn = document.getElementById('helpBtn');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalClose = document.getElementById('modalClose');
+    const resultCloseBtn = document.getElementById('resultCloseBtn');
+
+    const SPIN_MS = 1400;
+    let directSelectMode = false;
+    let enterCount = 0;
+    let enterTimer = null;
+
+    function placeCaretAtEnd(el) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    function removeCard(card) {
+      card.remove();
+    }
+
+    function setCardColor(card, color) {
+      card.style.backgroundColor = color;
+      card.dataset.color = color;
+      card.dataset.colorIndex = String(colorOrder.indexOf(color));
+    }
+
+    function findNeighbor(card, direction) {
+      const cards = Array.from(board.children).filter((c) => c !== card);
+      const rect = card.getBoundingClientRect();
+      const cx = (rect.left + rect.right) / 2;
+      const cy = (rect.top + rect.bottom) / 2;
+      let best = null;
+      let bestScore = Number.POSITIVE_INFINITY;
+
+      cards.forEach((target) => {
+        const r = target.getBoundingClientRect();
+        const tx = (r.left + r.right) / 2;
+        const ty = (r.top + r.bottom) / 2;
+        const dx = tx - cx;
+        const dy = ty - cy;
+        let valid = false;
+        let primary = 0;
+        let secondary = 0;
+
+        if (direction === 'ArrowRight' && dx > 2) {
+          valid = true;
+          primary = dx;
+          secondary = Math.abs(dy);
+        } else if (direction === 'ArrowLeft' && dx < -2) {
+          valid = true;
+          primary = -dx;
+          secondary = Math.abs(dy);
+        } else if (direction === 'ArrowDown' && dy > 2) {
+          valid = true;
+          primary = dy;
+          secondary = Math.abs(dx);
+        } else if (direction === 'ArrowUp' && dy < -2) {
+          valid = true;
+          primary = -dy;
+          secondary = Math.abs(dx);
+        }
+
+        if (valid) {
+          const score = primary * 10 + secondary;
+          if (score < bestScore) {
+            bestScore = score;
+            best = target;
+          }
+        }
+      });
+
+      return best;
+    }
+
+    function findNextCard(card) {
+      const cards = Array.from(board.children);
+      const currentIndex = cards.indexOf(card);
+      if (currentIndex === -1) return null;
+
+      const rect = card.getBoundingClientRect();
+      const cardRight = rect.right;
+      const cardBottom = rect.bottom;
+      const cardTop = rect.top;
+      const cardHeight = rect.height;
+      const tolerance = 5;
+
+      for (let i = currentIndex + 1; i < cards.length; i++) {
+        const nextCard = cards[i];
+        const nextRect = nextCard.getBoundingClientRect();
+        
+        if (Math.abs(nextRect.top - cardTop) < tolerance) {
+          if (nextRect.left > cardRight) {
+            return nextCard;
+          }
+        }
+      }
+
+      for (let i = 0; i < cards.length; i++) {
+        const nextCard = cards[i];
+        const nextRect = nextCard.getBoundingClientRect();
+        
+        if (nextRect.top > cardBottom - tolerance) {
+          return nextCard;
+        }
+      }
+
+      return null;
+    }
+
+    function getCandidates(filterFn) {
+      const items = [];
+      board.querySelectorAll('.card').forEach((card) => {
+        const textEl = card.querySelector('.card-text');
+        const txt = (textEl.textContent || '').trim();
+        const color = card.dataset.color || defaultColor;
+        if (!txt) return;
+        if (filterFn(color)) {
+          items.push({ card, text: txt, color });
+        }
+      });
+      return items;
+    }
+
+    function spinAndPick(candidates) {
+      roulettePanel.classList.remove('show');
+      roulettePanel.classList.remove('direct-mode');
+      if (!candidates.length) {
+        resultText.textContent = '후보가 없습니다';
+        return;
+      }
+      let spinTimer = null;
+      let spinIndex = 0;
+      resultText.innerHTML = '<span class="spin">⟳</span> 돌리는 중...';
+      spinTimer = setInterval(() => {
+        spinIndex = (spinIndex + 1) % candidates.length;
+        resultText.textContent = candidates[spinIndex].text;
+      }, 90);
+
+      setTimeout(() => {
+        clearInterval(spinTimer);
+        const final = candidates[Math.floor(Math.random() * candidates.length)];
+        resultText.textContent = final.text;
+        resultCloseBtn.classList.add('show');
+      }, SPIN_MS);
+    }
+
+    function enterDirectSelect() {
+      directSelectMode = true;
+      directActions.classList.add('show');
+      roulettePanel.classList.add('direct-mode');
+      roulettePanel.classList.add('show');
+      resultText.textContent = '선택할 칸을 클릭하세요';
+      setTimeout(() => {
+        if (resultText.textContent === '선택할 칸을 클릭하세요') {
+          resultText.textContent = '';
+        }
+      }, 2000);
+    }
+
+    function exitDirectSelect() {
+      directSelectMode = false;
+      directActions.classList.remove('show');
+      roulettePanel.classList.remove('direct-mode');
+      board.querySelectorAll('.card.selected').forEach((c) => c.classList.remove('selected'));
+    }
+
+    function createCard(initialText = '') {
+      const card = document.createElement('div');
+      card.className = 'card';
+      setCardColor(card, defaultColor);
+
+      const textEl = document.createElement('div');
+      textEl.className = 'card-text';
+      textEl.textContent = initialText;
+      textEl.contentEditable = 'false';
+      textEl.spellcheck = false;
+
+      card.appendChild(textEl);
+
+      function enableEdit() {
+        textEl.contentEditable = 'true';
+        card.classList.add('editing');
+        textEl.focus();
+        placeCaretAtEnd(textEl);
+      }
+
+      function disableEdit() {
+        textEl.contentEditable = 'false';
+        card.classList.remove('editing');
+      }
+
+      function focusCard(targetCard) {
+        if (!targetCard) return;
+        const targetText = targetCard.querySelector('.card-text');
+        if (!targetText) return;
+        const editingCard = board.querySelector('.card.editing');
+        if (editingCard && editingCard !== targetCard) {
+          const editingText = editingCard.querySelector('.card-text');
+          editingText.contentEditable = 'false';
+          editingCard.classList.remove('editing');
+        }
+        targetText.contentEditable = 'true';
+        targetCard.classList.add('editing');
+        targetText.focus();
+        placeCaretAtEnd(targetText);
+      }
+
+      function moveToNextCard() {
+        const nextCard = findNextCard(card);
+        if (nextCard) {
+          focusCard(nextCard);
+        } else {
+          const newCard = createCard();
+          focusCard(newCard);
+        }
+      }
+
+      card.addEventListener('click', () => {
+        if (directSelectMode) {
+          card.classList.toggle('selected');
+          return;
+        }
+        focusCard(card);
+      });
+
+      textEl.addEventListener('blur', disableEdit);
+
+      textEl.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          e.preventDefault();
+          const neighbor = findNeighbor(card, e.key);
+          if (neighbor) focusCard(neighbor);
+          return;
+        }
+
+        if (e.key === 'Tab' || e.key === ' ') {
+          e.preventDefault();
+          moveToNextCard();
+          return;
+        }
+
+        if (e.key === 'Delete') {
+          e.preventDefault();
+          removeCard(card);
+          return;
+        }
+
+        if (colorKeys[e.key]) {
+          e.preventDefault();
+          setCardColor(card, colorKeys[e.key]);
+          return;
+        }
+      });
+
+      board.appendChild(card);
+      return card;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        enterCount += 1;
+        if (enterTimer) clearTimeout(enterTimer);
+        enterTimer = setTimeout(() => { enterCount = 0; }, 500);
+        if (enterCount >= 2) {
+          enterCount = 0;
+          const candidates = getCandidates(() => true);
+          spinAndPick(candidates);
+        }
+      } else {
+        enterCount = 0;
+      }
+    });
+
+    function init() {
+      for (let i = 0; i < 3; i += 1) {
+        createCard();
+      }
+    }
+
+    wheelBtn.addEventListener('click', () => {
+      if (directSelectMode) {
+        exitDirectSelect();
+        roulettePanel.classList.remove('show');
+        return;
+      }
+      roulettePanel.classList.toggle('show');
+      if (!roulettePanel.classList.contains('show')) {
+        exitDirectSelect();
+      }
+    });
+
+    roulettePanel.addEventListener('click', (e) => {
+      const option = e.target.closest('.roulette-option');
+      if (!option) return;
+      const mode = option.dataset.mode;
+      if (mode === 'direct') {
+        enterDirectSelect();
+        return;
+      }
+      exitDirectSelect();
+      let filterFn = () => false;
+      if (mode === 'all') {
+        filterFn = () => true;
+      } else if (mode === 'orangeUp') {
+        filterFn = (color) => ['#ff7f11', '#ffd400', '#00a74f', '#2d7cff'].includes(color);
+      } else if (mode === 'yellowUp') {
+        filterFn = (color) => ['#ffd400', '#00a74f', '#2d7cff'].includes(color);
+      } else if (mode === 'greenUp') {
+        filterFn = (color) => ['#00a74f', '#2d7cff'].includes(color);
+      } else if (mode === 'blueOnly') {
+        filterFn = (color) => color === '#2d7cff';
+      }
+      const candidates = getCandidates(filterFn);
+      spinAndPick(candidates);
+    });
+
+    directConfirm.addEventListener('click', () => {
+      const selected = Array.from(board.querySelectorAll('.card.selected')).map((card) => {
+        const textEl = card.querySelector('.card-text');
+        return {
+          card,
+          text: (textEl.textContent || '').trim(),
+          color: card.dataset.color || defaultColor,
+        };
+      }).filter((c) => c.text);
+      exitDirectSelect();
+      roulettePanel.classList.remove('show');
+      spinAndPick(selected);
+    });
+
+    directCancel.addEventListener('click', () => {
+      exitDirectSelect();
+      roulettePanel.classList.remove('show');
+      resultText.textContent = '';
+    });
+
+    helpBtn.addEventListener('click', () => {
+      modalOverlay.classList.remove('hidden');
+    });
+
+    modalClose.addEventListener('click', () => {
+      modalOverlay.classList.add('hidden');
+    });
+
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) {
+        modalOverlay.classList.add('hidden');
+      }
+    });
+
+    resultCloseBtn.addEventListener('click', () => {
+      resultText.textContent = '';
+      resultCloseBtn.classList.remove('show');
+    });
+
+    init();
+    
+    if (!localStorage.getItem('helpShown')) {
+      modalOverlay.classList.remove('hidden');
+      localStorage.setItem('helpShown', 'true');
+    }
+  </script>
+</body>
+</html>
+
